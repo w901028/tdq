@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>臺灣民主季刊｜參考文獻格式化工具</title>
+<meta name="description" content="臺灣民主季刊（Taiwan Democracy Quarterly）參考文獻格式化工具，支援 AI 自動解析、URL 擷取、歷史紀錄與批次輸出。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;500;700&family=Noto+Sans+TC:wght@300;400;500&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1a1510;--ink-soft:#3d3528;--ink-muted:#7a6f63;--paper:#f7f3ec;--paper-warm:#ede8de;--paper-dark:#e0d9cc;--red:#b5282a;--red-light:#f9eaea;--gold:#c9963a;--gold-light:#fdf6e7;--green:#2a6e3f;--green-light:#eaf3ed;--border:#ccc4b5;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--paper);color:var(--ink);font-family:'Noto Sans TC',sans-serif;font-weight:300;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
+
+/* Header */
+header{border-bottom:2px solid var(--ink);padding:1.4rem 2.5rem 1.1rem;position:sticky;top:0;z-index:20;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;background:var(--paper);}
+.journal-label{font-size:.67rem;letter-spacing:.25em;text-transform:uppercase;color:var(--red);font-weight:500;margin-bottom:.25rem;}
+header h1{font-family:'Noto Serif TC',serif;font-size:clamp(1.1rem,2.5vw,1.7rem);font-weight:700;letter-spacing:.05em;line-height:1.2;}
+header h1 span{font-family:'DM Serif Display',serif;font-style:italic;font-size:.82em;color:var(--ink-soft);display:block;font-weight:400;margin-top:.1rem;}
+.header-right{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;}
+.header-badge{background:var(--ink);color:var(--paper);font-size:.6rem;letter-spacing:.15em;padding:.28rem .65rem;font-weight:400;}
+.hdr-btn{font-size:.7rem;letter-spacing:.08em;padding:.28rem .8rem;border:1px solid var(--border);background:white;cursor:pointer;font-family:'Noto Sans TC',sans-serif;color:var(--ink-soft);transition:all .15s;border-radius:2px;display:flex;align-items:center;gap:.35rem;}
+.hdr-btn:hover{border-color:var(--ink);color:var(--ink);}
+.hist-badge{background:var(--red);color:white;border-radius:999px;padding:.03rem .4rem;font-size:.62rem;}
+
+/* Tabs */
+.tab-nav{display:flex;border-bottom:1.5px solid var(--border);background:var(--paper-warm);position:sticky;top:75px;z-index:10;}
+.tab-btn{padding:.7rem 1.4rem;font-size:.76rem;letter-spacing:.08em;border:none;background:transparent;cursor:pointer;font-family:'Noto Sans TC',sans-serif;font-weight:400;color:var(--ink-muted);border-bottom:2.5px solid transparent;margin-bottom:-1.5px;transition:all .15s;}
+.tab-btn:hover{color:var(--ink);}
+.tab-btn.active{color:var(--ink);border-bottom-color:var(--red);font-weight:500;}
+
+/* Pages */
+.page{display:none;position:relative;z-index:1;}
+.page.active{display:block;}
+
+/* Formatter layout */
+.fmt-layout{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 115px);}
+.sidebar{border-right:1.5px solid var(--border);padding:1.1rem;background:var(--paper-warm);display:flex;flex-direction:column;gap:.3rem;}
+.sidebar-title{font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);padding:.35rem 0 .6rem;border-bottom:1px solid var(--border);margin-bottom:.3rem;}
+.type-btn{display:flex;align-items:center;gap:.6rem;padding:.6rem .85rem;border:1px solid transparent;background:transparent;cursor:pointer;text-align:left;font-family:'Noto Sans TC',sans-serif;font-size:.78rem;font-weight:300;color:var(--ink-soft);transition:all .15s;border-radius:2px;}
+.type-btn:hover{background:var(--paper-dark);color:var(--ink);}
+.type-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+.type-num{font-family:'DM Mono',monospace;font-size:.66rem;opacity:.5;min-width:.9rem;}
+
+.main-content{padding:1.6rem 2rem;display:flex;flex-direction:column;gap:1.15rem;}
+.section-label{font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:.55rem;}
+
+/* AI zones */
+.ai-zones{display:grid;grid-template-columns:1fr 1fr;gap:.9rem;}
+.ai-zone{padding:1rem 1.15rem;border-radius:2px;}
+.ai-zone-text{background:var(--gold-light);border:1.5px solid var(--gold);}
+.ai-zone-url{background:var(--green-light);border:1.5px solid var(--green);}
+.ai-zone-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;gap:.4rem;flex-wrap:wrap;}
+.ai-label-gold{font-size:.63rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:500;}
+.ai-label-green{font-size:.63rem;letter-spacing:.18em;text-transform:uppercase;color:var(--green);font-weight:500;}
+.ai-zone textarea,.ai-zone input[type=text]{width:100%;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.12);padding:.55rem .8rem;font-family:'Noto Sans TC',sans-serif;font-size:.79rem;font-weight:300;color:var(--ink);outline:none;line-height:1.7;border-radius:2px;transition:border-color .15s;}
+.ai-zone textarea{min-height:68px;resize:vertical;}
+.ai-zone textarea:focus,.ai-zone input:focus{background:white;}
+.ai-zone-text textarea:focus,.ai-zone-text input:focus{border-color:var(--gold);}
+.ai-zone-url textarea:focus,.ai-zone-url input:focus{border-color:var(--green);}
+.ai-zone textarea::placeholder,.ai-zone input::placeholder{color:var(--ink-muted);}
+.url-hint{margin-top:.4rem;font-size:.67rem;color:var(--green);opacity:.8;}
+
+/* Lang toggle */
+.lang-toggle{display:flex;gap:.4rem;}
+.lang-btn{padding:.26rem .82rem;font-size:.69rem;letter-spacing:.1em;border:1px solid var(--border);background:white;cursor:pointer;font-family:'Noto Sans TC',sans-serif;font-weight:300;transition:all .15s;border-radius:2px;}
+.lang-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem .95rem;}
+.field{display:flex;flex-direction:column;gap:.28rem;}
+.field.full{grid-column:1/-1;}
+.field label{font-size:.67rem;letter-spacing:.1em;color:var(--ink-muted);font-weight:400;}
+.field input{background:white;border:1px solid var(--border);padding:.48rem .68rem;font-family:'Noto Sans TC',sans-serif;font-size:.81rem;font-weight:300;color:var(--ink);outline:none;transition:border-color .15s;border-radius:2px;}
+.field input:focus{border-color:var(--ink);}
+.field input::placeholder{color:var(--border);}
+
+/* Buttons */
+.btn-row{display:flex;gap:.6rem;flex-wrap:wrap;}
+.btn{padding:.55rem 1.25rem;font-family:'Noto Sans TC',sans-serif;font-size:.76rem;letter-spacing:.07em;cursor:pointer;border:none;font-weight:400;transition:all .15s;border-radius:2px;display:inline-flex;align-items:center;gap:.4rem;}
+.btn-primary{background:var(--ink);color:var(--paper);}
+.btn-primary:hover{background:var(--red);}
+.btn-secondary{background:transparent;color:var(--ink);border:1px solid var(--border);}
+.btn-secondary:hover{border-color:var(--ink);}
+.btn-green{background:var(--green);color:white;border:none;}
+.btn-green:hover{opacity:.88;}
+.btn-sm{padding:.3rem .78rem;font-size:.7rem;}
+.btn-danger{color:var(--red);border-color:var(--red);}
+.btn-danger:hover{background:var(--red);color:white;}
+.btn:disabled{opacity:.38;cursor:not-allowed;}
+
+/* Output */
+.output-section{border-top:1.5px solid var(--border);padding-top:1.15rem;}
+.output-actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;}
+.ref-list{display:flex;flex-direction:column;gap:.75rem;}
+.ref-card{background:white;border:1px solid var(--border);padding:1rem 1.25rem;border-radius:2px;border-left:3px solid var(--red);animation:fadeIn .22s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+.ref-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.55rem;flex-wrap:wrap;gap:.35rem;}
+.ref-type-tag{font-size:.58rem;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:500;background:var(--red-light);padding:.16rem .5rem;border-radius:2px;}
+.ref-lang-tag{font-size:.58rem;letter-spacing:.15em;color:var(--ink-muted);background:var(--paper-dark);padding:.16rem .5rem;border-radius:2px;}
+.ref-text{font-family:'Noto Serif TC',serif;font-size:.85rem;font-weight:300;line-height:1.95;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
+.ref-card-footer{display:flex;gap:.45rem;margin-top:.6rem;flex-wrap:wrap;}
+.ref-copy-btn{padding:.25rem .72rem;font-size:.67rem;background:transparent;border:1px solid var(--border);cursor:pointer;color:var(--ink-muted);font-family:'Noto Sans TC',sans-serif;transition:all .15s;border-radius:2px;}
+.ref-copy-btn:hover{border-color:var(--ink);color:var(--ink);}
+.ref-copy-btn.copied{background:var(--ink);color:white;border-color:var(--ink);}
+.ref-del-btn{padding:.25rem .55rem;font-size:.67rem;background:transparent;border:1px solid transparent;cursor:pointer;color:var(--ink-muted);font-family:'Noto Sans TC',sans-serif;transition:all .15s;border-radius:2px;}
+.ref-del-btn:hover{color:var(--red);border-color:var(--red);}
+
+/* Loading */
+.loading-indicator{display:flex;align-items:center;gap:.6rem;color:var(--ink-muted);font-size:.76rem;padding:.6rem 0;}
+.loading-dot{width:5px;height:5px;background:var(--gold);border-radius:50%;animation:bounce 1.2s infinite;}
+.loading-dot:nth-child(2){animation-delay:.2s;}
+.loading-dot:nth-child(3){animation-delay:.4s;}
+.loading-url .loading-dot{background:var(--green);}
+@keyframes bounce{0%,80%,100%{transform:scale(.7);opacity:.4;}40%{transform:scale(1);opacity:1;}}
+hr.divider{border:none;border-top:1px solid var(--border);}
+
+/* History & Batch pages */
+.inner-page{padding:1.85rem 2.5rem;}
+.inner-page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.35rem;flex-wrap:wrap;gap:.7rem;}
+.inner-page-header h2{font-family:'Noto Serif TC',serif;font-size:1.2rem;font-weight:600;}
+.history-empty{text-align:center;padding:3.5rem 2rem;color:var(--ink-muted);font-size:.86rem;line-height:1.9;}
+.history-list{display:flex;flex-direction:column;gap:.7rem;}
+.hist-card{background:white;border:1px solid var(--border);padding:.95rem 1.2rem;border-radius:2px;border-left:3px solid var(--gold);}
+.hist-meta{display:flex;align-items:center;gap:.45rem;margin-bottom:.48rem;flex-wrap:wrap;}
+.hist-time{font-size:.63rem;color:var(--ink-muted);font-family:'DM Mono',monospace;}
+.hist-text{font-family:'Noto Serif TC',serif;font-size:.83rem;font-weight:300;line-height:1.92;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
+.hist-footer{display:flex;gap:.45rem;margin-top:.55rem;flex-wrap:wrap;}
+
+/* Batch */
+.batch-area{background:var(--paper-warm);border:1.5px solid var(--border);border-radius:2px;padding:1.15rem 1.4rem;}
+.batch-textarea{width:100%;min-height:130px;background:white;border:1px solid var(--border);padding:.7rem .95rem;font-family:'Noto Serif TC',serif;font-size:.82rem;font-weight:300;color:var(--ink);line-height:2;resize:vertical;outline:none;border-radius:2px;}
+
+/* Toast */
+.toast{position:fixed;bottom:1.4rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.5rem 1.15rem;font-size:.76rem;border-radius:3px;z-index:999;opacity:0;transition:opacity .22s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+
+/* Responsive */
+@media(max-width:860px){
+  .ai-zones{grid-template-columns:1fr;}
+  .fmt-layout{grid-template-columns:1fr;}
+  .sidebar{border-right:none;border-bottom:1.5px solid var(--border);flex-direction:row;flex-wrap:wrap;}
+  .sidebar-title{width:100%;}
+  .type-btn{font-size:.72rem;padding:.42rem .6rem;}
+  header{padding:.9rem 1rem .8rem;}
+  .main-content{padding:1rem .95rem;}
+  .form-grid{grid-template-columns:1fr;}
+  .inner-page{padding:1.1rem .95rem;}
+  .tab-btn{padding:.6rem .8rem;font-size:.7rem;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="journal-label">參考文獻格式化工具</div>
+    <h1>臺灣民主季刊<span>Taiwan Democracy Quarterly</span></h1>
+  </div>
+  <div class="header-right">
+    <span class="header-badge">TDQ Citation Formatter</span>
+    <button class="hdr-btn" onclick="switchTab('history')">📋 歷史 <span class="hist-badge" id="hist-count">0</span></button>
+    <button class="hdr-btn" onclick="switchTab('batch')">⊞ 批次 <span class="hist-badge" id="batch-badge" style="background:var(--gold)">0</span></button>
+  </div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" id="tab-formatter" onclick="switchTab('formatter')">✦ 格式化工具</button>
+  <button class="tab-btn"        id="tab-history"   onclick="switchTab('history')">📋 歷史紀錄</button>
+  <button class="tab-btn"        id="tab-batch"     onclick="switchTab('batch')">⊞ 批次輸出</button>
+</nav>
+
+<!-- ══ PAGE: Formatter ══ -->
+<div class="page active" id="page-formatter">
+  <div class="fmt-layout">
+
+    <aside class="sidebar">
+      <div class="sidebar-title">文獻類型</div>
+      <button class="type-btn active" data-type="journal"    onclick="selectType(this,'journal')">   <span class="type-num">3</span>期刊論文</button>
+      <button class="type-btn"        data-type="book"       onclick="selectType(this,'book')">      <span class="type-num">1</span>專著書籍</button>
+      <button class="type-btn"        data-type="chapter"    onclick="selectType(this,'chapter')">   <span class="type-num">2</span>編著論文</button>
+      <button class="type-btn"        data-type="conference" onclick="selectType(this,'conference')"><span class="type-num">4</span>研討會論文</button>
+      <button class="type-btn"        data-type="thesis"     onclick="selectType(this,'thesis')">    <span class="type-num">5</span>學位論文</button>
+      <button class="type-btn"        data-type="newspaper"  onclick="selectType(this,'newspaper')"> <span class="type-num">6</span>報紙</button>
+      <button class="type-btn"        data-type="web"        onclick="selectType(this,'web')">       <span class="type-num">7</span>網路文獻</button>
+    </aside>
+
+    <div class="main-content">
+
+      <!-- AI zones -->
+      <div class="ai-zones">
+        <div class="ai-zone ai-zone-text">
+          <div class="ai-zone-header">
+            <span class="ai-label-gold">✦ AI 文字解析</span>
+            <button class="btn btn-primary btn-sm" onclick="aiParseText()" id="parse-text-btn">解析並填入</button>
+          </div>
+          <textarea id="raw-input" placeholder="貼上任意格式的文獻資訊，AI 自動識別欄位。
+
+例：吳東野（1999）。〈單一選區兩票制〉，《選舉研究》，第3卷第1期，頁69-102。
+或：Solinger (2001). Ending One-Party. Journal of Democracy, 12(1):1-34."></textarea>
+          <div class="loading-indicator" id="loading-text" style="display:none">
+            <div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div>
+            <span>AI 解析中…</span>
+          </div>
+        </div>
+
+        <div class="ai-zone ai-zone-url">
+          <div class="ai-zone-header">
+            <span class="ai-label-green">🔗 網址自動擷取</span>
+            <button class="btn btn-green btn-sm" onclick="aiParseUrl()" id="parse-url-btn">擷取並填入</button>
+          </div>
+          <input type="text" id="url-input" placeholder="貼上文章或期刊網址，AI 將自動瀏覽並解析文獻資訊。例：https://doi.org/10.xxxx/...">
+          <div class="url-hint">支援 DOI、JSTOR、Google Scholar、各期刊官網等</div>
+          <div class="loading-indicator loading-url" id="loading-url" style="display:none">
+            <div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div>
+            <span>AI 瀏覽擷取中…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lang -->
+      <div>
+        <div class="section-label">語言</div>
+        <div class="lang-toggle">
+          <button class="lang-btn active" onclick="setLang('zh',this)">中文</button>
+          <button class="lang-btn"        onclick="setLang('en',this)">英文 English</button>
+        </div>
+      </div>
+
+      <div id="form-container"></div>
+
+      <hr class="divider">
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="generateRef()">✦ 生成格式化文獻</button>
+        <button class="btn btn-secondary" onclick="clearForm()">清除</button>
+      </div>
+
+      <div class="output-section" id="output" style="display:none">
+        <div class="output-actions">
+          <div class="section-label" style="margin-bottom:0">本次輸出</div>
+          <div style="display:flex;gap:.45rem;">
+            <button class="btn btn-secondary btn-sm" onclick="addAllToBatch()">全部加入批次</button>
+            <button class="btn btn-secondary btn-sm btn-danger" onclick="clearOutput()">清除輸出</button>
+          </div>
+        </div>
+        <div class="ref-list" id="ref-list"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE: History ══ -->
+<div class="page" id="page-history">
+  <div class="inner-page">
+    <div class="inner-page-header">
+      <h2>歷史紀錄</h2>
+      <div style="display:flex;gap:.55rem;">
+        <button class="btn btn-secondary btn-sm" onclick="addAllHistToBatch()">全部加入批次</button>
+        <button class="btn btn-secondary btn-sm btn-danger" onclick="clearHistory()">清除全部</button>
+      </div>
+    </div>
+    <div id="history-container"></div>
+  </div>
+</div>
+
+<!-- ══ PAGE: Batch ══ -->
+<div class="page" id="page-batch">
+  <div class="inner-page">
+    <div class="inner-page-header">
+      <h2>批次輸出</h2>
+      <div style="display:flex;gap:.55rem;">
+        <button class="btn btn-primary" onclick="copyAllBatch()">一鍵複製全部</button>
+        <button class="btn btn-secondary btn-sm btn-danger" onclick="clearBatch()">清除</button>
+      </div>
+    </div>
+    <p style="font-size:.77rem;color:var(--ink-muted);margin-bottom:1.1rem;">將格式化文獻加入此處，再一次複製全部貼入論文。</p>
+    <div class="batch-area">
+      <div class="section-label">批次清單（<span id="batch-count">0</span> 筆）</div>
+      <textarea class="batch-textarea" id="batch-textarea" placeholder="尚未加入任何文獻。請在「格式化工具」生成後點「加入批次」。" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ─── State ───────────────────────────────────────────────────────────
+let currentType='journal', currentLang='zh';
+const refStore={};
+let refIdCtr=0;
+let history_=[], batchItems=[];
+const HIST_KEY='tdq_hist_v2', BATCH_KEY='tdq_batch_v2';
+
+function load(){
+  try{history_=JSON.parse(localStorage.getItem(HIST_KEY))||[];}catch{history_=[];}
+  try{batchItems=JSON.parse(localStorage.getItem(BATCH_KEY))||[];}catch{batchItems=[];}
+}
+function saveHist(){try{localStorage.setItem(HIST_KEY,JSON.stringify(history_));}catch{}}
+function saveBatch(){try{localStorage.setItem(BATCH_KEY,JSON.stringify(batchItems));}catch{}}
+
+// ─── Schemas ─────────────────────────────────────────────────────────
+const schemas={
+  journal:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：吳東野'},
+      {id:'year',label:'年代',ph:'例：1999'},
+      {id:'title',label:'篇名',ph:'文章標題（不含書名號）',full:1},
+      {id:'journal',label:'期刊名',ph:'例：選舉研究'},
+      {id:'vol',label:'卷數',ph:'例：3'},
+      {id:'issue',label:'期數',ph:'例：1'},
+      {id:'pages',label:'頁碼',ph:'例：69-102'},
+      {id:'en_trans',label:'英譯（可選）',ph:'(Author [Year]. "Title." Journal, Vol. N, No. N:pp.)',full:1},
+    ],
+    en:[
+      {id:'author',label:'Author Full Name',ph:'e.g., Solinger, Dorothy'},
+      {id:'year',label:'Year',ph:'e.g., 2001'},
+      {id:'title',label:'Article Title',ph:'Title without quotes',full:1},
+      {id:'journal',label:'Journal Title',ph:'e.g., Journal of Democracy'},
+      {id:'vol',label:'Volume',ph:'e.g., 12'},
+      {id:'issue',label:'Issue',ph:'e.g., 1'},
+      {id:'pages',label:'Pages',ph:'e.g., 1-34'},
+    ],
+  },
+  book:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：李筱峰'},
+      {id:'year',label:'出版年',ph:'例：1991'},
+      {id:'title',label:'書名',ph:'書名（不含書名號）',full:1},
+      {id:'place',label:'出版地',ph:'例：台北'},
+      {id:'pub',label:'出版者',ph:'例：自立晚報文化出版社',full:1},
+      {id:'en_trans',label:'英譯（可選）',ph:'(Author [Year]. Title. Place: Publisher.)',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Lijphart, Arend'},
+      {id:'year',label:'Year',ph:'e.g., 1993'},
+      {id:'title',label:'Book Title',ph:'Complete title',full:1},
+      {id:'place',label:'Place of Publication',ph:'e.g., New Haven'},
+      {id:'pub',label:'Publisher',ph:'e.g., Yale University Press',full:1},
+    ],
+  },
+  chapter:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：李瓊莉'},
+      {id:'year',label:'年代',ph:'例：2003'},
+      {id:'title',label:'篇名',ph:'文章標題',full:1},
+      {id:'editor',label:'編者',ph:'例：朱松柏'},
+      {id:'booktitle',label:'書名',ph:'書名（不含書名號）',full:1},
+      {id:'pages',label:'頁碼',ph:'例：165-86'},
+      {id:'place',label:'出版地',ph:'例：台北'},
+      {id:'pub',label:'出版者',ph:'例：政大國研中心',full:1},
+      {id:'en_trans',label:'英譯（可選）',ph:'',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Malloy, James M.'},
+      {id:'year',label:'Year',ph:'e.g., 1987'},
+      {id:'title',label:'Article Title',ph:'Title of chapter',full:1},
+      {id:'editor',label:'Editor(s)',ph:'e.g., Juan Linz and Alfred Stepan',full:1},
+      {id:'booktitle',label:'Book Title',ph:'Complete title',full:1},
+      {id:'pages',label:'Pages',ph:'e.g., 235-36'},
+      {id:'place',label:'Place of Publication',ph:'e.g., Pittsburgh'},
+      {id:'pub',label:'Publisher',ph:'e.g., University of Pittsburgh Press',full:1},
+    ],
+  },
+  conference:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：趙永茂'},
+      {id:'year',label:'年代',ph:'例：2000'},
+      {id:'title',label:'論文名稱',ph:'論文標題',full:1},
+      {id:'conf',label:'研討會名稱',ph:'研討會名稱',full:1},
+      {id:'place',label:'地點',ph:'例：台北'},
+      {id:'org',label:'主辦單位',ph:'例：臺灣綜合研究院',full:1},
+      {id:'date',label:'月日',ph:'例：5月18日'},
+      {id:'en_trans',label:'英譯（可選）',ph:'',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Yang, Chih-Heng'},
+      {id:'year',label:'Year',ph:'e.g., 2001'},
+      {id:'title',label:'Paper Title',ph:'Title of paper',full:1},
+      {id:'conf',label:'Conference Name',ph:'Full conference name',full:1},
+      {id:'place',label:'Place',ph:'e.g., The Ambassador Hotel, Taipei'},
+      {id:'date',label:'Date',ph:'e.g., July 23'},
+    ],
+  },
+  thesis:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：林若雩'},
+      {id:'year',label:'年代',ph:'例：1995'},
+      {id:'title',label:'論文名稱',ph:'論文標題',full:1},
+      {id:'place',label:'發表地點',ph:'例：台北'},
+      {id:'school',label:'學校及系所',ph:'例：台灣大學政治學研究所',full:1},
+      {id:'degree',label:'學位',ph:'例：博士'},
+      {id:'en_trans',label:'英譯（可選）',ph:'',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Karlsson, Christer'},
+      {id:'year',label:'Year',ph:'e.g., 2001'},
+      {id:'title',label:'Dissertation Title',ph:'Full title',full:1},
+      {id:'school',label:'University',ph:'e.g., University of Uppsala',full:1},
+      {id:'place',label:'Place',ph:'e.g., Sweden'},
+    ],
+  },
+  newspaper:{
+    zh:[
+      {id:'author',label:'作者姓名（可略）',ph:'例：徐永明'},
+      {id:'year',label:'年代',ph:'例：2003'},
+      {id:'title',label:'篇名（可略）',ph:'文章標題',full:1},
+      {id:'paper',label:'報紙名稱',ph:'例：中國時報'},
+      {id:'date',label:'月日',ph:'例：10月29日'},
+      {id:'page',label:'版次',ph:'例：A15'},
+      {id:'en_trans',label:'英譯（可選）',ph:'',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Ko, Shu-Ling'},
+      {id:'year',label:'Year',ph:'e.g., 2003'},
+      {id:'title',label:'Article Title',ph:'Title of article',full:1},
+      {id:'paper',label:'Newspaper Name',ph:'e.g., Taipei Times'},
+      {id:'date',label:'Date',ph:'e.g., October 30'},
+      {id:'page',label:'Page',ph:'e.g., 3'},
+    ],
+  },
+  web:{
+    zh:[
+      {id:'author',label:'作者姓名',ph:'例：石之瑜'},
+      {id:'year',label:'年代',ph:'例：2003'},
+      {id:'title',label:'篇名',ph:'文章標題',full:1},
+      {id:'journal',label:'期刊名（如有）',ph:'例：遠景季刊'},
+      {id:'vol',label:'卷數（如有）',ph:'例：4'},
+      {id:'issue',label:'期數（如有）',ph:'例：4'},
+      {id:'pages',label:'頁碼（如有）',ph:'例：37-66'},
+      {id:'url',label:'網址 URL',ph:'http://...',full:1},
+      {id:'access',label:'存取日期',ph:'例：2004/02/09'},
+      {id:'en_trans',label:'英譯（可選）',ph:'',full:1},
+    ],
+    en:[
+      {id:'author',label:"Author's Full Name",ph:'e.g., Brumberg, Daniel'},
+      {id:'year',label:'Year',ph:'e.g., 2002'},
+      {id:'title',label:'Article Title',ph:'Title of article',full:1},
+      {id:'journal',label:'Journal (if any)',ph:'e.g., Journal of Democracy'},
+      {id:'vol',label:'Volume (if any)',ph:'e.g., 13'},
+      {id:'issue',label:'Issue (if any)',ph:'e.g., 4'},
+      {id:'pages',label:'Pages (if any)',ph:'e.g., 56-68'},
+      {id:'url',label:'URL',ph:'http://...',full:1},
+      {id:'access',label:'Access Date',ph:'e.g., February 9, 2004'},
+    ],
+  },
+};
+
+const typeNames={journal:'期刊論文',book:'專著書籍',chapter:'編著論文',conference:'研討會論文',thesis:'學位論文',newspaper:'報紙',web:'網路文獻'};
+
+// ─── Format ──────────────────────────────────────────────────────────
+function formatRef(type,lang,d){
+  const v=id=>(d[id]||'').trim();
+  if(lang==='zh'){
+    if(type==='journal')    return `${v('author')}（${v('year')}）。〈${v('title')}〉，《${v('journal')}》，第${v('vol')}卷，第${v('issue')}期，頁${v('pages')}。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='book')       return `${v('author')}（${v('year')}）。《${v('title')}》。${v('place')}：${v('pub')}。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='chapter')    return `${v('author')}（${v('year')}）。〈${v('title')}〉，${v('editor')}（主編），《${v('booktitle')}》，頁${v('pages')}。${v('place')}：${v('pub')}。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='conference') return `${v('author')}（${v('year')}）。〈${v('title')}〉，「${v('conf')}」論文。${v('place')}：${v('org')}，${v('date')}。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='thesis')     return `${v('author')}（${v('year')}）。《${v('title')}》。${v('place')}：${v('school')}${v('degree')}論文。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='newspaper')  return `${v('author')?v('author')+'（'+v('year')+'）。〈'+v('title')+'〉，':''}《${v('paper')}》，${v('date')}，版${v('page')}。${v('en_trans')?'\n'+v('en_trans'):''}`.trim();
+    if(type==='web'){let w=`${v('author')}（${v('year')}）。〈${v('title')}〉`;if(v('journal'))w+=`，《${v('journal')}》，第${v('vol')}卷，第${v('issue')}期，頁${v('pages')}`;w+=`。${v('url')}。${v('access')}。`;if(v('en_trans'))w+='\n'+v('en_trans');return w.trim();}
+  } else {
+    if(type==='journal')    return `${v('author')} (${v('year')}). "${v('title')}." ${v('journal')}, Vol. ${v('vol')}, No. ${v('issue')}:${v('pages')}.`;
+    if(type==='book')       return `${v('author')} (${v('year')}). ${v('title')}. ${v('place')}: ${v('pub')}.`;
+    if(type==='chapter')    return `${v('author')} (${v('year')}). "${v('title')}." In ${v('editor')} (ed.), ${v('booktitle')} (pp. ${v('pages')}). ${v('place')}: ${v('pub')}.`;
+    if(type==='conference') return `${v('author')} (${v('year')}). "${v('title')}." Paper presented at the ${v('conf')}, ${v('place')}, ${v('date')}.`;
+    if(type==='thesis')     return `${v('author')} (${v('year')}). ${v('title')}. Unpublished doctoral dissertation, ${v('school')}, ${v('place')}.`;
+    if(type==='newspaper')  return `${v('author')} (${v('year')}). "${v('title')}." ${v('paper')}, ${v('date')}:${v('page')}.`;
+    if(type==='web'){let w=`${v('author')} (${v('year')}). "${v('title')}."`;if(v('journal'))w+=` ${v('journal')}, Vol. ${v('vol')}, No. ${v('issue')}:${v('pages')}.`;w+=` ${v('url')} (accessed ${v('access')}).`;return w;}
+  }
+  return '';
+}
+
+// ─── UI ──────────────────────────────────────────────────────────────
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function toast(msg,dur=2300){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+function switchTab(name){
+  ['formatter','history','batch'].forEach(n=>{
+    document.getElementById('page-'+n).classList.toggle('active',n===name);
+    document.getElementById('tab-'+n).classList.toggle('active',n===name);
+  });
+  if(name==='history') renderHistPage();
+  if(name==='batch')   renderBatchPage();
+}
+
+function selectType(btn,type){
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentType=type; renderForm();
+}
+
+function setLang(lang,btn){
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentLang=lang; renderForm();
+}
+
+function renderForm(pre={}){
+  const flds=schemas[currentType][currentLang];
+  const html=flds.map(f=>`<div class="field${f.full?' full':''}"><label for="f_${f.id}">${esc(f.label)}</label><input id="f_${f.id}" type="text" placeholder="${esc(f.ph||'')}" value="${esc(pre[f.id]||'')}"></div>`).join('');
+  document.getElementById('form-container').innerHTML=`<div class="section-label">文獻資訊</div><div class="form-grid">${html}</div>`;
+}
+
+function getFormData(){
+  const d={};
+  schemas[currentType][currentLang].forEach(f=>{const el=document.getElementById('f_'+f.id);if(el)d[f.id]=el.value;});
+  return d;
+}
+
+function clearForm(){
+  renderForm();
+  document.getElementById('raw-input').value='';
+  document.getElementById('url-input').value='';
+  document.getElementById('output').style.display='none';
+}
+
+function clearOutput(){
+  document.getElementById('ref-list').innerHTML='';
+  document.getElementById('output').style.display='none';
+}
+
+// ─── Generate ────────────────────────────────────────────────────────
+function generateRef(){
+  const d=getFormData();
+  const ref=formatRef(currentType,currentLang,d);
+  if(!ref||ref.length<4){alert('請填寫必要欄位後再生成。');return;}
+  const cid='r'+(++refIdCtr);
+  refStore[cid]=ref;
+
+  // Persist to history
+  history_.unshift({id:cid,ref,type:currentType,lang:currentLang,time:Date.now()});
+  if(history_.length>300)history_.pop();
+  saveHist(); updateCounts();
+
+  const card=document.createElement('div');
+  card.className='ref-card'; card.id=cid;
+  card.innerHTML=`
+    <div class="ref-card-header">
+      <span class="ref-type-tag">${esc(typeNames[currentType])}</span>
+      <span class="ref-lang-tag">${currentLang==='zh'?'中文':'English'}</span>
+    </div>
+    <div class="ref-text">${esc(ref)}</div>
+    <div class="ref-card-footer">
+      <button class="ref-copy-btn" data-cid="${cid}" onclick="copyCard(this)">複製</button>
+      <button class="ref-copy-btn" data-cid="${cid}" onclick="addCardToBatch(this)">加入批次</button>
+      <button class="ref-del-btn"  onclick="this.closest('.ref-card').remove();checkEmpty()">✕</button>
+    </div>`;
+  document.getElementById('ref-list').prepend(card);
+  document.getElementById('output').style.display='block';
+}
+
+function checkEmpty(){
+  if(!document.getElementById('ref-list').children.length)
+    document.getElementById('output').style.display='none';
+}
+
+// ─── Copy ────────────────────────────────────────────────────────────
+function doClipboard(text,cb){
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(text).then(cb).catch(()=>fbCopy(text,cb));
+  }else fbCopy(text,cb);
+}
+function fbCopy(text,cb){
+  const ta=Object.assign(document.createElement('textarea'),{value:text});
+  ta.style.cssText='position:fixed;opacity:0;';
+  document.body.appendChild(ta);ta.focus();ta.select();
+  try{document.execCommand('copy');if(cb)cb();}catch{alert('請手動複製文字。');}
+  document.body.removeChild(ta);
+}
+function showCopied(btn){
+  const orig=btn.textContent;btn.textContent='已複製 ✓';btn.classList.add('copied');
+  setTimeout(()=>{btn.textContent=orig;btn.classList.remove('copied');},1500);
+}
+function copyCard(btn){
+  const text=refStore[btn.dataset.cid]||'';
+  doClipboard(text,()=>{showCopied(btn);toast('已複製到剪貼簿');});
+}
+
+// ─── Batch ───────────────────────────────────────────────────────────
+function addCardToBatch(btn){
+  const text=refStore[btn.dataset.cid];
+  if(text&&!batchItems.includes(text)){batchItems.push(text);saveBatch();}
+  updateCounts();toast('已加入批次 ✓');
+}
+function addAllToBatch(){
+  let n=0;
+  Object.values(refStore).forEach(t=>{if(!batchItems.includes(t)){batchItems.push(t);n++;}});
+  saveBatch();updateCounts();toast(`已加入 ${n} 筆到批次`);
+}
+function addAllHistToBatch(){
+  let n=0;
+  history_.forEach(e=>{if(!batchItems.includes(e.ref)){batchItems.push(e.ref);n++;}});
+  saveBatch();updateCounts();toast(`已加入 ${n} 筆到批次`);
+}
+function renderBatchPage(){
+  document.getElementById('batch-count').textContent=batchItems.length;
+  document.getElementById('batch-textarea').value=batchItems.join('\n\n');
+}
+function copyAllBatch(){
+  if(!batchItems.length){toast('批次清單是空的');return;}
+  doClipboard(batchItems.join('\n\n'),()=>toast(`已複製 ${batchItems.length} 筆文獻 ✓`));
+}
+function clearBatch(){
+  if(!confirm('確定清除全部批次？'))return;
+  batchItems=[];saveBatch();renderBatchPage();updateCounts();toast('批次已清除');
+}
+
+// ─── History ─────────────────────────────────────────────────────────
+function updateCounts(){
+  document.getElementById('hist-count').textContent=history_.length;
+  document.getElementById('batch-badge').textContent=batchItems.length;
+  document.getElementById('batch-count').textContent=batchItems.length;
+}
+function renderHistPage(){
+  const c=document.getElementById('history-container');
+  if(!history_.length){c.innerHTML='<div class="history-empty">尚無歷史紀錄。<br>生成文獻後將自動儲存於此。</div>';return;}
+  c.innerHTML='<div class="history-list">'+history_.map((e,i)=>{
+    const d=new Date(e.time);
+    const ts=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `<div class="hist-card">
+      <div class="hist-meta">
+        <span class="ref-type-tag">${esc(typeNames[e.type]||e.type)}</span>
+        <span class="ref-lang-tag">${e.lang==='zh'?'中文':'English'}</span>
+        <span class="hist-time">${ts}</span>
+      </div>
+      <div class="hist-text">${esc(e.ref)}</div>
+      <div class="hist-footer">
+        <button class="ref-copy-btn" data-idx="${i}" onclick="histCopy(this)">複製</button>
+        <button class="ref-copy-btn" data-idx="${i}" onclick="histAddBatch(this)">加入批次</button>
+        <button class="ref-del-btn"  data-idx="${i}" onclick="histDel(this)">✕</button>
+      </div>
+    </div>`;
+  }).join('')+'</div>';
+}
+function histCopy(btn){
+  const e=history_[+btn.dataset.idx];if(!e)return;
+  doClipboard(e.ref,()=>{showCopied(btn);toast('已複製');});
+}
+function histAddBatch(btn){
+  const e=history_[+btn.dataset.idx];if(!e)return;
+  if(!batchItems.includes(e.ref)){batchItems.push(e.ref);saveBatch();}
+  updateCounts();toast('已加入批次 ✓');
+}
+function histDel(btn){
+  history_.splice(+btn.dataset.idx,1);saveHist();updateCounts();renderHistPage();
+}
+function clearHistory(){
+  if(!confirm('確定清除全部歷史紀錄？'))return;
+  history_=[];saveHist();updateCounts();renderHistPage();toast('歷史已清除');
+}
+
+// ─── AI ──────────────────────────────────────────────────────────────
+const AI_HDR={'Content-Type':'application/json','anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
+
+async function callClaude(messages,maxTok=1400){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:AI_HDR,
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:maxTok,messages})
+  });
+  if(!r.ok){const b=await r.text();throw new Error(`HTTP ${r.status}: ${b}`);}
+  const data=await r.json();
+  return (data.content||[]).map(c=>c.text||'').join('');
+}
+
+function parseJson(txt){
+  return JSON.parse(txt.replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim());
+}
+
+function applyParsed(p){
+  if(p.type&&schemas[p.type]){
+    currentType=p.type;
+    document.querySelectorAll('.type-btn').forEach(b=>b.classList.toggle('active',b.dataset.type===currentType));
+  }
+  if(p.lang==='en'||p.lang==='zh'){
+    currentLang=p.lang;
+    document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',
+      (b.textContent.includes('英')&&p.lang==='en')||(b.textContent.includes('中')&&p.lang==='zh')
+    ));
+  }
+  renderForm(p.fields||{});
+}
+
+const SYS=`你是《臺灣民主季刊》參考文獻格式化助手。分析文獻資訊後，僅輸出純 JSON（不加任何 markdown 或說明文字）：
+{"type":"journal|book|chapter|conference|thesis|newspaper|web","lang":"zh|en","fields":{"author":"","year":"","title":"","journal":"","vol":"","issue":"","pages":"","place":"","pub":"","editor":"","booktitle":"","conf":"","org":"","date":"","page":"","paper":"","school":"","degree":"","url":"","access":"","en_trans":""}}
+只填有值的欄位，其他省略不填。`;
+
+async function aiParseText(){
+  const raw=document.getElementById('raw-input').value.trim();
+  if(!raw){alert('請先貼上原始文獻資訊。');return;}
+  const btn=document.getElementById('parse-text-btn'),ld=document.getElementById('loading-text');
+  btn.disabled=true;ld.style.display='flex';
+  try{
+    const txt=await callClaude([{role:'user',content:SYS+'\n\n原始文獻：\n'+raw}]);
+    applyParsed(parseJson(txt));
+    toast('欄位已自動填入 ✓');
+  }catch(e){console.error(e);alert('AI 解析失敗：'+e.message);}
+  finally{btn.disabled=false;ld.style.display='none';}
+}
+
+async function aiParseUrl(){
+  const url=document.getElementById('url-input').value.trim();
+  if(!url){alert('請先輸入文章網址。');return;}
+  if(!/^https?:\/\//i.test(url)){alert('請輸入完整網址（https:// 開頭）。');return;}
+  const btn=document.getElementById('parse-url-btn'),ld=document.getElementById('loading-url');
+  btn.disabled=true;ld.style.display='flex';
+  const today=new Date().toISOString().slice(0,10).replace(/-/g,'/');
+  try{
+    const prompt=`請瀏覽以下網址，擷取學術文獻的書目資訊（作者、標題、期刊、卷期、頁碼、出版年、DOI 等），並依照《臺灣民主季刊》格式輸出純 JSON。存取日期為 ${today}。\n網址：${url}\n\n${SYS}`;
+    const txt=await callClaude([{role:'user',content:prompt}],1600);
+    const p=parseJson(txt);
+    if(!p.fields)p.fields={};
+    if(!p.fields.url)p.fields.url=url;
+    if(!p.fields.access)p.fields.access=today;
+    applyParsed(p);
+    toast('網址擷取完成 ✓');
+  }catch(e){console.error(e);alert('AI 擷取失敗：'+e.message+'\n\n提示：部分網站需要登入或封鎖爬取，請改用文字解析功能。');}
+  finally{btn.disabled=false;ld.style.display='none';}
+}
+
+// ─── Init ────────────────────────────────────────────────────────────
+load();updateCounts();renderForm();
+</script>
+</body>
+</html>
